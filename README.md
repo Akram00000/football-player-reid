@@ -1,5 +1,11 @@
 # Football Player Re-Identification
 
+## Demo
+
+Replay the pipeline output for two synthetic football players and inspect their track assignments.
+
+[Open the demo on GitHub Pages](https://akram00000.github.io/project-demos/?project=football-player-reid) · [Portfolio demo](https://portfolio-main-akram00000s-projects.vercel.app/demos/index.html?project=football-player-reid)
+
 A computer vision pipeline that links fragmented player tracks in football broadcast footage. It takes a video and tracked detections, extracts appearance features from the corresponding crops, and uses team, role and temporal evidence to associate tracklets into longer-lived identities.
 
 ## How it works
