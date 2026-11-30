@@ -1,3 +1,6 @@
 numpy
-opencv-python
+opencv-python-headless
 networkx
+fastapi
+uvicorn
+python-multipart

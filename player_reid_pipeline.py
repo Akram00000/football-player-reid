@@ -1099,6 +1099,10 @@ def render_video(cap, by_frame, tid_to_reid, tracklets, output_path,
 
     w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    # The default minimap size targets 1080p broadcast frames; keep it under ~30% of smaller frames.
+    if map_w > 0.3 * w:
+        scale = 0.3 * w / map_w
+        map_w, map_h = max(60, int(map_w * scale)), max(40, int(map_h * scale))
     writer   = cv2.VideoWriter(output_path, cv2.VideoWriter_fourcc(*'mp4v'), fps, (w, h))
     total    = end_frame - start_frame
     last_log = time.time()
@@ -1220,7 +1224,7 @@ def render_video(cap, by_frame, tid_to_reid, tracklets, output_path,
                                CFG.FONT_SCALE, CFG.FONT_THICKNESS, (255, 255, 255)))
             # Position line baseline (sits above the primary label)
             if pos_label is not None:
-                pos_y = y1 - bl - line_h + th
+                pos_y = y1 - bl - line_h
                 text_items.append((pos_label, lx1 + 3, pos_y,
                                    CFG.FONT_SCALE, CFG.FONT_THICKNESS, (255, 255, 255)))
 
@@ -1230,15 +1234,17 @@ def render_video(cap, by_frame, tid_to_reid, tracklets, output_path,
                         fsc, color, fth, cv2.LINE_AA)
 
         if CFG.ZONE_MINIMAP_ENABLED:
-            minimap, _ = draw_minimap(dets, {}, shift_x, shift_y,
+            # inject_pitch_coords() has already centred pitch_x/pitch_y in place,
+            # so passing shift_x/shift_y here would subtract the offset twice.
+            minimap, _ = draw_minimap(dets, {}, 0.0, 0.0,
                                       CFG.GK_PITCH_X_THRESHOLD, map_w, map_h)
             overlay_minimap(frame, minimap, map_position)
 
         info_str = f"frame {fi}  |  {_fmt(fi/fps)}  |  {len(dets)} detections"
         cv2.putText(frame, info_str, (10, 28), cv2.FONT_HERSHEY_SIMPLEX,
-                    0.65, (255, 255, 255), 2, cv2.LINE_AA)
+                    0.65, (30, 30, 30), 3, cv2.LINE_AA)   # dark outline
         cv2.putText(frame, info_str, (10, 28), cv2.FONT_HERSHEY_SIMPLEX,
-                    0.65, (30, 30, 30), 1, cv2.LINE_AA)
+                    0.65, (255, 255, 255), 1, cv2.LINE_AA)
         writer.write(frame)
 
     writer.release()
@@ -1936,6 +1942,12 @@ def _collapse_referee_reids(tracklets, tid_to_reid):
 # ══════════════════════════════════════════════════════════════════════════════
 
 def main():
+    # Progress messages contain arrows and accents; avoid crashes on legacy Windows consoles (cp1252).
+    for _stream in (sys.stdout, sys.stderr):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     _verify_imports()
     args = parse_args()
 

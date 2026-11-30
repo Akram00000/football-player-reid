@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player Re-ID</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #121821; --panel-2: #18202b; --line: #243040; --text: #e6edf3; --muted: #8b98a8;
+    --accent: #3ddc97; --accent-ink: #062418; --team-a: #f0565b; --team-b: #4c9bff; --warn: #f5b84a; --err: #ff6b6b;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 Inter, system-ui, sans-serif; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 28px 20px 64px; }
+  header { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; margin-bottom: 24px; }
+  .eyebrow { font: 500 12px/1 "JetBrains Mono", monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+  h1 { margin: 8px 0 6px; font-size: clamp(24px, 4vw, 34px); letter-spacing: -.02em; }
+  .sub { color: var(--muted); max-width: 640px; margin: 0; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  button, .btn { appearance: none; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: 600 14px Inter, sans-serif;
+    padding: 10px 16px; border-radius: 10px; cursor: pointer; text-decoration: none; display: inline-flex; gap: 8px; align-items: center; }
+  button:hover, .btn:hover { border-color: #3a4a60; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  button.primary:hover { filter: brightness(1.08); }
+  button:disabled { opacity: .55; cursor: progress; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .card h2 { font-size: 15px; margin: 0 0 4px; }
+  .card .hint { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+  #upload { display: none; margin-bottom: 20px; }
+  #upload.open { display: block; }
+  .upload-grid { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; }
+  label.file { display: block; font-size: 13px; color: var(--muted); }
+  label.file input { display: block; margin-top: 6px; width: 100%; color: var(--text); background: var(--panel-2); border: 1px dashed var(--line);
+    padding: 10px; border-radius: 10px; font: 13px Inter, sans-serif; }
+  #status { display: none; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 20px; }
+  #status.show { display: flex; }
+  #status.error { border-color: #5a2a2a; color: var(--err); white-space: pre-wrap; font-family: "JetBrains Mono", monospace; font-size: 13px; }
+  .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #results { display: none; }
+  #results.show { display: block; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  .stat .v { font-size: 28px; font-weight: 700; letter-spacing: -.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .stat .v small { font-size: 14px; color: var(--muted); font-weight: 500; }
+  .stat .v .arrow { color: var(--accent); margin: 0 6px; font-size: 20px; }
+  .videos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .video { padding: 0; overflow: hidden; }
+  .video .cap { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
+  .video .cap b { color: var(--text); font-weight: 600; }
+  video { display: block; width: 100%; aspect-ratio: 16/9; background: #000; }
+  .controls { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .controls input[type=range] { flex: 1; accent-color: var(--accent); }
+  .mono { font-family: "JetBrains Mono", monospace; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .timeline { position: relative; }
+  .lane { display: grid; grid-template-columns: 140px 1fr; gap: 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+  .lane:first-of-type { border-top: 0; }
+  .lane .name { font-size: 13px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .bar { position: relative; height: 26px; background: var(--panel-2); border-radius: 6px; }
+  .seg { position: absolute; top: 3px; bottom: 3px; border-radius: 5px; display: flex; align-items: center; padding-left: 8px;
+    font: 500 12px "JetBrains Mono", monospace; color: #fff; overflow: hidden; white-space: nowrap; }
+  .gap { position: absolute; top: 12px; height: 2px; background: repeating-linear-gradient(90deg, var(--muted) 0 4px, transparent 4px 8px); opacity: .7; }
+  .playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); pointer-events: none; box-shadow: 0 0 10px var(--accent); }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .two { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; margin-top: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; border-top: 0; }
+  td code { font-family: "JetBrains Mono", monospace; font-size: 12px; color: var(--muted); word-break: break-word; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font: 500 12px "JetBrains Mono", monospace; background: var(--panel-2); border: 1px solid var(--line); margin-right: 4px; }
+  .downloads a { display: flex; justify-content: space-between; color: var(--text); text-decoration: none; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .downloads a:first-child { border-top: 0; }
+  .downloads a span { color: var(--muted); }
+  .downloads a:hover { color: var(--accent); }
+  footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
+  @media (max-width: 860px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .videos, .two, .upload-grid { grid-template-columns: 1fr; }
+    .lane { grid-template-columns: 84px 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">Computer vision · tracklet association</div>
+      <h1>Football player re-identification</h1>
+      <p class="sub">Trackers lose players when they leave the frame or get occluded, then hand them a new ID. This pipeline links those fragments back into one identity using appearance, team, role and timing evidence.</p>
+    </div>
+    <div class="actions">
+      <button class="primary" id="demoBtn">▶ Run the demo</button>
+      <button id="uploadToggle">⇪ Upload your clip</button>
+    </div>
+  </header>
+
+  <section class="card" id="upload">
+    <h2>Run on your own footage</h2>
+    <p class="hint">A video plus tracked detections as JSONL: one box per line with <code>frame</code>, <code>track_id</code>, <code>x1 y1 x2 y2</code>, and ideally <code>pitch_team</code>. <a class="mono" href="/api/sample/tracks.jsonl" style="color:var(--accent)">Example file</a></p>
+    <form id="uploadForm" class="upload-grid">
+      <label class="file">Video (mp4, avi…)<input type="file" name="video" accept="video/*" required></label>
+      <label class="file">Detections (.jsonl)<input type="file" name="detections" accept=".jsonl,.json,.txt" required></label>
+      <button class="primary" type="submit">Run pipeline</button>
+    </form>
+  </section>
+
+  <div class="card" id="status"><div class="spinner"></div><span id="statusText"></span></div>
+
+  <section id="results">
+    <div class="stats">
+      <div class="card stat"><div class="k">Tracker IDs → identities</div><div class="v" id="sIds"></div></div>
+      <div class="card stat"><div class="k">Fragments re-linked</div><div class="v" id="sMerges"></div></div>
+      <div class="card stat"><div class="k" id="sAccK">Link precision / recall</div><div class="v" id="sAcc"></div></div>
+      <div class="card stat"><div class="k">Pipeline runtime</div><div class="v" id="sTime"></div></div>
+    </div>
+
+    <div class="videos">
+      <div class="card video"><div class="cap"><b>Input</b><span>raw broadcast frames</span></div><video id="vIn" muted playsinline preload="auto"></video></div>
+      <div class="card video"><div class="cap"><b>Re-identified</b><span>one colour and ID per person</span></div><video id="vOut" muted playsinline preload="auto"></video></div>
+    </div>
+    <div class="controls">
+      <button id="play">▶ Play</button>
+      <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Seek">
+      <span class="mono" id="clock">0 / 0</span>
+    </div>
+
+    <div class="card">
+      <h2>Identity timeline</h2>
+      <p class="hint">Each row is one re-identified person. Coloured blocks are the tracker IDs that were linked into it; dashed lines are the gaps where the player was not detected.</p>
+      <div class="timeline" id="timeline"></div>
+      <div class="legend"><span><i class="dot" style="background:var(--team-a)"></i>Team A</span><span><i class="dot" style="background:var(--team-b)"></i>Team B</span><span><i class="dot" style="background:#8b98a8"></i>Unknown team</span></div>
+    </div>
+
+    <div class="two">
+      <div class="card">
+        <h2>Merge decisions</h2>
+        <p class="hint">Why the pipeline linked each fragment: graph-matching similarity of appearance embeddings and the conflict risk.</p>
+        <table><thead><tr><th>Identity</th><th>Track IDs</th><th>Evidence</th></tr></thead><tbody id="merges"></tbody></table>
+      </div>
+      <div class="card">
+        <h2>Exports</h2>
+        <p class="hint">The files the pipeline writes for downstream analytics.</p>
+        <div class="downloads" id="downloads"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>CPU demo using HSV appearance histograms. Learned backends (DINOv2, OSNet, BFAP) are available from the command line.</footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const teamColor = (t) => t === "team_a" ? "var(--team-a)" : t === "team_b" ? "var(--team-b)" : "#8b98a8";
+let current = null, poll = null;
+
+function setStatus(text, kind) {
+  const s = $("status");
+  s.className = "card show" + (kind === "error" ? " error" : "");
+  s.querySelector(".spinner").style.display = kind === "error" ? "none" : "";
+  $("statusText").textContent = text;
+}
+const clearStatus = () => $("status").className = "card";
+
+async function track(job) {
+  clearInterval(poll);
+  const tick = async () => {
+    if (job.status === "running") { setStatus(job.stage + "…"); return; }
+    clearInterval(poll); busy(false);
+    if (job.status === "error") return setStatus(job.error, "error");
+    clearStatus(); render(job.id, job.result);
+  };
+  await tick();
+  if (job.status === "running") poll = setInterval(async () => {
+    job = await (await fetch(`/api/runs/${job.id}`)).json(); tick();
+  }, 700);
+}
+function busy(on) { $("demoBtn").disabled = on; $("uploadForm").querySelector("button").disabled = on; }
+
+$("demoBtn").onclick = async (e) => {
+  busy(true); setStatus("Starting…");
+  const r = await fetch("/api/runs/demo" + (e.shiftKey ? "?fresh=true" : ""), { method: "POST" });
+  track(await r.json());
+};
+$("uploadToggle").onclick = () => $("upload").classList.toggle("open");
+$("uploadForm").onsubmit = async (e) => {
+  e.preventDefault(); busy(true); setStatus("Uploading…");
+  const r = await fetch("/api/runs", { method: "POST", body: new FormData(e.target) });
+  const body = await r.json();
+  if (!r.ok) { busy(false); return setStatus(body.detail || "Upload failed", "error"); }
+  track(body);
+};
+
+function render(id, res) {
+  current = res;
+  $("results").className = "show";
+  const nTracks = res.tracks.length, nIds = res.identities.length;
+  $("sIds").innerHTML = `${nTracks}<span class="arrow">→</span>${nIds}`;
+  $("sMerges").innerHTML = `${nTracks - nIds} <small>of ${nTracks}</small>`;
+  if (res.accuracy) {
+    const a = res.accuracy;
+    $("sAcc").innerHTML = `${Math.round(a.precision * 100)}%<small> / </small>${Math.round(a.recall * 100)}%`;
+    $("sAccK").textContent = `Link precision / recall · ${a.correct_links}/${a.true_links} true links`;
+  } else { $("sAccK").textContent = "Detections processed"; $("sAcc").textContent = res.n_detections.toLocaleString(); }
+  $("sTime").innerHTML = `${res.runtime_s ?? "–"}<small> s · ${res.n_frames} frames</small>`;
+
+  const bust = "?t=" + Date.now();
+  $("vIn").src = `/api/runs/${id}/video/original${bust}`;
+  $("vOut").src = `/api/runs/${id}/video/annotated${bust}`;
+
+  const N = res.n_frames, pct = (f) => (100 * f / N).toFixed(3) + "%";
+  const tl = $("timeline"); tl.innerHTML = "";
+  for (const ident of res.identities) {
+    const segs = res.tracks.filter((t) => t.reid_id === ident.reid_id).sort((a, b) => a.start - b.start);
+    const lane = document.createElement("div"); lane.className = "lane";
+    const color = teamColor(ident.team);
+    let bar = "";
+    segs.forEach((s, i) => {
+      if (i > 0) bar += `<div class="gap" style="left:${pct(segs[i-1].end)};width:${pct(s.start - segs[i-1].end)}"></div>`;
+      const alpha = i === 0 ? 1 : .72;
+      bar += `<div class="seg" title="track ${s.track_id}: frames ${s.start}–${s.end}" style="left:${pct(s.start)};width:${pct(s.end - s.start + 1)};background:${color};opacity:${alpha}">#${s.track_id}</div>`;
+    });
+    lane.innerHTML = `<div class="name"><i class="dot" style="background:${color}"></i>Player ${ident.reid_id}${segs.length > 1 ? ` <span class="pill">${segs.length} IDs</span>` : ""}</div><div class="bar">${bar}</div>`;
+    tl.appendChild(lane);
+  }
+  const ph = document.createElement("div"); ph.className = "playhead"; ph.id = "playhead"; tl.appendChild(ph);
+  placePlayhead(0);
+
+  $("merges").innerHTML = res.merges.length ? res.merges.map((m) =>
+    `<tr><td><i class="dot" style="display:inline-block;background:${teamColor(m.team)}"></i> Player ${m.reid_id}</td>
+     <td>${m.tracks.split(",").map((t) => `<span class="pill">#${t}</span>`).join("")}</td>
+     <td><code>${m.evidence.replace(/</g, "&lt;")}</code></td></tr>`).join("")
+    : `<tr><td colspan="3" class="mono">No fragments needed linking.</td></tr>`;
+
+  const files = [["annotated_reid.jsonl", "per-frame identity"], ["annotated_shared_reid_groups.csv", "linked fragments"],
+                 ["annotated_reid_timeline_report.csv", "identity timeline"], ["pipeline.log", "run log"]];
+  $("downloads").innerHTML = files.map(([f, d]) => `<a href="/api/runs/${id}/file/${f}" download><b>${f}</b><span>${d}</span></a>`).join("");
+  $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// The two videos play in lockstep; the timeline playhead follows them.
+function placePlayhead(frac) {
+  const ph = $("playhead"); if (!ph) return;
+  const lane = document.querySelector(".lane .bar"); if (!lane) return;
+  const tl = $("timeline").getBoundingClientRect(), b = lane.getBoundingClientRect();
+  ph.style.left = (b.left - tl.left + frac * b.width) + "px";
+}
+const vIn = $("vIn"), vOut = $("vOut");
+function sync() {
+  const d = vOut.duration || 0, t = vOut.currentTime;
+  if (Math.abs(vIn.currentTime - t) > 0.08) vIn.currentTime = t;
+  if (d) { $("scrub").value = Math.round(1000 * t / d); placePlayhead(t / d); }
+  const fps = current?.fps || 24;
+  $("clock").textContent = `frame ${Math.round(t * fps)} / ${current?.n_frames ?? 0}`;
+}
+vOut.addEventListener("timeupdate", sync);
+vOut.addEventListener("loadedmetadata", sync);
+vOut.addEventListener("seeked", sync);
+vOut.addEventListener("ended", () => { $("play").textContent = "▶ Play"; vIn.pause(); });
+$("play").onclick = () => {
+  if (vOut.paused) { if (vOut.ended) vOut.currentTime = 0; vOut.play(); vIn.play(); $("play").textContent = "❚❚ Pause"; }
+  else { vOut.pause(); vIn.pause(); $("play").textContent = "▶ Play"; }
+};
+$("scrub").oninput = (e) => { if (vOut.duration) { vOut.currentTime = vIn.currentTime = e.target.value / 1000 * vOut.duration; } };
+(function loop() { if (!vOut.paused) sync(); requestAnimationFrame(loop); })();
+window.addEventListener("resize", () => vOut.duration && placePlayhead(vOut.currentTime / vOut.duration));
+
+// Show the demo straight away if it has run before.
+fetch("/api/runs/demo", { method: "POST" }).then((r) => r.json()).then((job) => { if (job.status === "done") track(job); else { busy(true); track(job); } });
+</script>
+</body>
+</html>

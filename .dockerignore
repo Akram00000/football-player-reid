@@ -1,0 +1,6 @@
+.git
+.venv
+runs
+demo
+__pycache__
+*.mp4
